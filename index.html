@@ -9,7 +9,7 @@ async function read(file,key){
  const b=new Uint8Array(await r.arrayBuffer());
  return sub.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))
 }
-const sizes={"15": 513864, "01": 3609491, "14": 415497, "02": 8423, "16": 1860017, "17": 2185408, "03": 18852828, "07": 634358, "13": 269089, "12": 301298, "06": 3741, "10": 197133, "04": 4250128, "05": 748588, "11": 223953, "20": 2543, "08": 835980, "09": 188828, "21": 840086, "23": 1040929, "22": 3874495, "19": 1451018, "24": 601935, "18": 2285674};
+const sizes={"15": 513864, "01": 3609491, "14": 415497, "02": 8423, "16": 1860017, "17": 2185408, "03": 18852828, "07": 634358, "13": 269089, "12": 301298, "06": 3741, "10": 197133, "04": 4250128, "05": 748588, "11": 223953, "20": 2543, "08": 835980, "09": 188828, "21": 840086, "23": 1040929, "22": 3874495, "19": 1451018, "24": 601935, "18": 2285674, "ficha1": 354240, "ficha2": 354146, "ficha3": 353919, "ficha4": 354375};
 function part(file,start,end,signal,notify){
  return new Promise((resolve,reject)=>{
  const x=new XMLHttpRequest(),stop=()=>x.abort();
@@ -57,13 +57,14 @@ form.onsubmit=async e=>{
  try{
  const raw=await sub.importKey('raw',new TextEncoder().encode($('input').value.trim()),'PBKDF2',false,['deriveKey']);
  const key=await sub.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob('taBK2hnvReJMNWppc2AhJsPHrGrBTt8x'),v=>v.charCodeAt(0)),iterations:1000000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);
- const data=JSON.parse(new TextDecoder().decode(await read('indice',key)));
- form.reset();form.remove();box.textContent='Escolha o seu grupo. Toque no título para carregar a leitura. Depois, escolha «Abrir» ou «Guardar no dispositivo».';
+ const data=JSON.parse(new TextDecoder().decode(await read('indice2',key)));
+ form.reset();form.remove();box.textContent='A ficha de leitura é o primeiro documento de cada grupo. Toque no título para carregar a leitura. Depois, escolha «Abrir» ou «Guardar no dispositivo».';
  data.forEach(([name,files],i)=>{
  const d=document.createElement('details'),s=document.createElement('summary');s.textContent='Grupo '+(i+1)+' · '+name;d.append(s);box.append(d);
  for(const [id,title,ext,size] of files){
  const b=document.createElement('button'),out=document.createElement('div');d.append(b,out);
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+ if(id.startsWith('ficha')){b.style.borderLeft='5px solid #693b69';b.style.backgroundColor='#f6eff7'}
  b.replaceChildren(make('strong',title),make('span',ext.toUpperCase()+' · '+size.replace('.',',')+'   ↓'));
  b.onclick=async()=>{
  const control=new AbortController(),total=sizes[id],bar=document.createElement('progress'),info=make('div','A ligar à biblioteca…'),cancel=make('button','Cancelar');
