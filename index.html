@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-MZ"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Biblioteca do retiro · UJAC</title>
-<style>*{box-sizing:border-box}body{font:17px/1.45 system-ui;color:#172d40;background:#f7f6f2;margin:0;border-top:6px solid #693b69}main{max-width:710px;margin:6vh auto;padding:20px}small{color:#693b69;font-weight:bold}h1{line-height:1.1}input,button,a{padding:14px;border-radius:8px;border:1px solid #bdbdc6;font:inherit;width:100%;margin:6px 0;background:white;text-align:left;color:#203c57}button,a{cursor:pointer}form button,a{background:#56315b;color:white;text-align:center;display:block;font-weight:600}details,form{background:white;padding:20px;margin:16px 0;border-radius:12px}summary{font-weight:700;cursor:pointer;padding:6px 0}button:hover{border-color:#693b69}button:disabled{opacity:.6}p{margin:12px 0}</style>
+<style>*{box-sizing:border-box}body{font:17px/1.45 system-ui;color:#172d40;background:#f7f6f2;margin:0;border-top:6px solid #693b69}main{max-width:710px;margin:6vh auto;padding:20px}small{color:#693b69;font-weight:bold}h1{line-height:1.1}input,button,a{padding:14px;border-radius:8px;border:1px solid #bdbdc6;font:inherit;width:100%;margin:6px 0;background:white;text-align:left;color:#203c57}button,a{cursor:pointer}form button,a{background:#56315b;color:white;text-align:center;display:block;font-weight:600}details,form{background:white;padding:20px;margin:16px 0;border-radius:12px}summary{font-weight:700;cursor:pointer;padding:6px 0}button:hover{border-color:#693b69}button:disabled{opacity:.6}p{margin:12px 0}details button span{display:block;color:#693b69;margin-top:5px;font-size:14px;font-weight:600}details button:disabled{opacity:1;background:#f8f6fa}.transfer{padding:10px 12px;margin-bottom:12px;color:#145543;background:#eff7f5;border-radius:9px;font-size:15px;font-variant-numeric:tabular-nums}progress{display:block;width:100%;height:16px;accent-color:#146c55;margin:8px 0}.cancel{padding:6px 10px;width:auto;margin:0}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions a{flex:auto;width:auto;text-decoration:none}.actions a+a{background:white;color:#56315b}@media(max-width:520px){main{margin:1vh auto;padding:14px}details{padding:12px}button{padding:12px;font-size:16px}}</style>
 <main><small>UJAC  ·  17 E 18 DE DEZEMBRO DE 2026</small><h1>Biblioteca do retiro</h1><p>Retiro de Estratégia de Inovação · Namaacha</p>
 <form><label>Senha de acesso indicada na ficha de leitura<input type=password required autocomplete="current-password" autocapitalize=none></label><button>Abrir biblioteca</button><div role=status></div></form><section></section></main>
 <script>
@@ -9,21 +9,79 @@ async function read(file,key){
  const b=new Uint8Array(await r.arrayBuffer());
  return sub.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))
 }
+const sizes={"15": 513864, "01": 3609491, "14": 415497, "02": 8423, "16": 1860017, "17": 2185408, "03": 18852828, "07": 634358, "13": 269089, "12": 301298, "06": 3741, "10": 197133, "04": 4250128, "05": 748588, "11": 223953, "20": 2543, "08": 835980, "09": 188828, "21": 840086, "23": 1040929, "22": 3874495, "19": 1451018, "24": 601935, "18": 2285674};
+function part(file,start,end,signal,notify){
+ return new Promise((resolve,reject)=>{
+ const x=new XMLHttpRequest(),stop=()=>x.abort();
+ if(signal.aborted)return reject(Error('Cancelado'));
+ signal.addEventListener('abort',stop,{once:true});
+ x.open('GET',file+'.bin');x.responseType='arraybuffer';
+ if(end!==null)x.setRequestHeader('Range','bytes='+start+'-'+end);
+ let timer;
+ function reset(){clearTimeout(timer);timer=setTimeout(stop,30000)}
+ x.onprogress=e=>{reset();notify(e.loaded)};
+ x.onload=()=>{
+ if(end===null&&x.status===200||x.status===206&&x.response.byteLength===end-start+1&&x.getResponseHeader('Content-Range')?.startsWith('bytes '+start+'-'+end+'/'))resolve(new Uint8Array(x.response));
+ else reject(Error('Rede'))};
+ x.onerror=x.onabort=()=>reject(Error('Rede'));
+ x.onloadend=()=>{clearTimeout(timer);signal.removeEventListener('abort',stop)};
+ reset();x.send()
+ })
+}
+async function transfer(id,key,signal,update){
+ const total=sizes[id],url=new URL(id+'.bin',location.href).href;
+ const decode=b=>sub.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
+ let cache;
+ try{cache=await caches.open('ujac-cifrado-v1');const saved=await cache.match(url);
+ if(saved){const result=await decode(new Uint8Array(await saved.arrayBuffer()));update(total);return result}}
+ catch{}
+ const b=new Uint8Array(total),step=524288,count=Math.ceil(total/step),loaded=Array(count).fill(0);
+ let next=0;
+ async function worker(){
+ while(next<count){
+ const i=next++,start=i*step,end=Math.min(total,start+step)-1;
+ const show=n=>{loaded[i]=Math.min(n,end-start+1);update(loaded.reduce((a,v)=>a+v,0))};
+ const bytes=await part(id,start,count===1?null:end,local.signal,show);
+ b.set(bytes,start);show(bytes.length)
+ }}
+ const local=new AbortController();signal.addEventListener('abort',()=>local.abort(),{once:true});
+ try{await Promise.all(Array.from({length:Math.min(3,count)},worker))}
+ catch(err){local.abort();if(signal.aborted||count===1)throw err;
+ b.set(await part(id,0,null,signal,update))}
+ const result=await decode(b);
+ if(cache)cache.put(url,new Response(b)).catch(()=>{});
+ return result
+}
 form.onsubmit=async e=>{
  e.preventDefault();const status=$('[role=status]');status.textContent='A abrir…';
  try{
  const raw=await sub.importKey('raw',new TextEncoder().encode($('input').value.trim()),'PBKDF2',false,['deriveKey']);
  const key=await sub.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob('taBK2hnvReJMNWppc2AhJsPHrGrBTt8x'),v=>v.charCodeAt(0)),iterations:1000000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);
  const data=JSON.parse(new TextDecoder().decode(await read('indice',key)));
- form.reset();form.remove();box.textContent='Escolha o seu grupo. A leitura principal aparece em primeiro lugar.';
+ form.reset();form.remove();box.textContent='Escolha o seu grupo. Toque no título para carregar a leitura. Depois, escolha «Abrir» ou «Guardar no dispositivo».';
  data.forEach(([name,files],i)=>{
  const d=document.createElement('details'),s=document.createElement('summary');s.textContent='Grupo '+(i+1)+' · '+name;d.append(s);box.append(d);
  for(const [id,title,ext,size] of files){
  const b=document.createElement('button'),out=document.createElement('div');d.append(b,out);
- b.textContent=title+' · '+size;
- b.onclick=async()=>{b.disabled=true;out.textContent='A preparar o documento…';
- try{const buf=await read(id,key),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:ext==='pdf'?'application/pdf':'text/plain;charset=utf-8'}));a.target='_blank';a.rel='noopener';a.textContent='Abrir '+ext.toUpperCase();const down=a.cloneNode();down.removeAttribute('target');down.download=title+'.'+ext;down.textContent='Guardar no dispositivo';out.replaceChildren(a,down)}
- catch{out.textContent='Verifique a ligação e tente novamente.';b.disabled=false}}
+const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+ b.replaceChildren(make('strong',title),make('span',ext.toUpperCase()+' · '+size.replace('.',',')+'   ↓'));
+ b.onclick=async()=>{
+ const control=new AbortController(),total=sizes[id],bar=document.createElement('progress'),info=make('div','A ligar à biblioteca…'),cancel=make('button','Cancelar');
+ b.disabled=true;bar.max=total;bar.value=0;bar.setAttribute('aria-label','Transferência de '+title);
+ cancel.className='cancel';cancel.onclick=()=>control.abort();info.setAttribute('role','status');
+ out.className='transfer';out.replaceChildren(info,bar,cancel);
+ const fmt=n=>total>=1000000?(n/1e6).toFixed(2).replace('.',',')+' MB':Math.round(n/1000)+' KB';
+ const progress=n=>{bar.value=n;info.textContent=n>=total?'A verificar o documento…':Math.floor(100*n/total)+'% · '+fmt(n)+' de '+fmt(total)};
+ try{
+ const buf=await transfer(id,key,control.signal,progress);
+ if(control.signal.aborted)throw Error();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:ext==='pdf'?'application/pdf':'text/plain;charset=utf-8'}));a.target='_blank';a.rel='noopener';a.textContent='Abrir '+ext.toUpperCase();
+ const down=a.cloneNode();down.removeAttribute('target');down.download=title+'.'+ext;down.textContent='Guardar no dispositivo';
+ const actions=document.createElement('div');actions.className='actions';actions.append(a,down);out.replaceChildren(make('strong','✓ Documento disponível'),actions);b.lastChild.textContent=ext.toUpperCase()+' · '+size.replace('.',',')
+ }catch{
+ const retry=make('button','Tentar novamente');retry.onclick=()=>b.click();b.disabled=false;out.replaceChildren(make('div',control.signal.aborted?'Transferência cancelada.':'A transferência foi interrompida. Verifique a ligação.'),retry)
+ }
+ }
  }
  });const exit=document.createElement('button');exit.textContent='Fechar biblioteca';exit.onclick=()=>location.reload();box.append(exit)
  }catch(err){status.textContent=err.name==='OperationError'?'Senha incorrecta. Consulte a ficha.':'Não foi possível abrir a biblioteca. Verifique a ligação e tente novamente.'}
