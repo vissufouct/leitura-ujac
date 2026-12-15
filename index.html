@@ -1,0 +1,31 @@
+<!doctype html><html lang="pt-MZ"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Biblioteca do retiro · UJAC</title>
+<style>*{box-sizing:border-box}body{font:17px/1.45 system-ui;color:#172d40;background:#f7f6f2;margin:0;border-top:6px solid #693b69}main{max-width:710px;margin:6vh auto;padding:20px}small{color:#693b69;font-weight:bold}h1{line-height:1.1}input,button,a{padding:14px;border-radius:8px;border:1px solid #bdbdc6;font:inherit;width:100%;margin:6px 0;background:white;text-align:left;color:#203c57}button,a{cursor:pointer}form button,a{background:#56315b;color:white;text-align:center;display:block;font-weight:600}details,form{background:white;padding:20px;margin:16px 0;border-radius:12px}summary{font-weight:700;cursor:pointer;padding:6px 0}button:hover{border-color:#693b69}button:disabled{opacity:.6}p{margin:12px 0}</style>
+<main><small>UJAC  ·  17 E 18 DE DEZEMBRO DE 2026</small><h1>Biblioteca do retiro</h1><p>Retiro de Estratégia de Inovação · Namaacha</p>
+<form><label>Senha de acesso indicada na ficha de leitura<input type=password required autocomplete="current-password" autocapitalize=none></label><button>Abrir biblioteca</button><div role=status></div></form><section></section></main>
+<script>
+const $=s=>document.querySelector(s),form=$('form'),box=$('section'),sub=crypto.subtle;
+async function read(file,key){
+ const r=await fetch(file+'.bin');if(!r.ok)throw Error('Rede');
+ const b=new Uint8Array(await r.arrayBuffer());
+ return sub.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))
+}
+form.onsubmit=async e=>{
+ e.preventDefault();const status=$('[role=status]');status.textContent='A abrir…';
+ try{
+ const raw=await sub.importKey('raw',new TextEncoder().encode($('input').value.trim()),'PBKDF2',false,['deriveKey']);
+ const key=await sub.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob('taBK2hnvReJMNWppc2AhJsPHrGrBTt8x'),v=>v.charCodeAt(0)),iterations:1000000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);
+ const data=JSON.parse(new TextDecoder().decode(await read('indice',key)));
+ form.reset();form.remove();box.textContent='Escolha o seu grupo. A leitura principal aparece em primeiro lugar.';
+ data.forEach(([name,files],i)=>{
+ const d=document.createElement('details'),s=document.createElement('summary');s.textContent='Grupo '+(i+1)+' · '+name;d.append(s);box.append(d);
+ for(const [id,title,ext,size] of files){
+ const b=document.createElement('button'),out=document.createElement('div');d.append(b,out);
+ b.textContent=title+' · '+size;
+ b.onclick=async()=>{b.disabled=true;out.textContent='A preparar o documento…';
+ try{const buf=await read(id,key),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:ext==='pdf'?'application/pdf':'text/plain;charset=utf-8'}));a.target='_blank';a.rel='noopener';a.textContent='Abrir '+ext.toUpperCase();const down=a.cloneNode();down.removeAttribute('target');down.download=title+'.'+ext;down.textContent='Guardar no dispositivo';out.replaceChildren(a,down)}
+ catch{out.textContent='Verifique a ligação e tente novamente.';b.disabled=false}}
+ }
+ });const exit=document.createElement('button');exit.textContent='Fechar biblioteca';exit.onclick=()=>location.reload();box.append(exit)
+ }catch(err){status.textContent=err.name==='OperationError'?'Senha incorrecta. Consulte a ficha.':'Não foi possível abrir a biblioteca. Verifique a ligação e tente novamente.'}
+}
+</script></html>
