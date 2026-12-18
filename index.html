@@ -9,7 +9,7 @@ async function read(file,key){
  const b=new Uint8Array(await r.arrayBuffer());
  return sub.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))
 }
-const sizes={"eixos22":62376,"plano35":176373,"parceiros22":61090,"modelo11":195968,"15": 513864, "01": 3609491, "14": 415497, "02": 8423, "16": 1860017, "17": 2185408, "03": 18852828, "07": 634358, "13": 269089, "12": 301298, "06": 3741, "10": 197133, "04": 4250128, "05": 748588, "11": 223953, "20": 2543, "08": 835980, "09": 188828, "21": 840086, "23": 1040929, "22": 3874495, "19": 1451018, "24": 601935, "18": 2285674, "ficha1r2": 346123, "ficha2r2": 346265, "ficha3r2": 346332, "ficha4r2": 346349};
+const sizes={"eixos22":62376,"plano2728":364362,"parceiros22":61090,"modelo11":195968,"15": 513864, "01": 3609491, "14": 415497, "02": 8423, "16": 1860017, "17": 2185408, "03": 18852828, "07": 634358, "13": 269089, "12": 301298, "06": 3741, "10": 197133, "04": 4250128, "05": 748588, "11": 223953, "20": 2543, "08": 835980, "09": 188828, "21": 840086, "23": 1040929, "22": 3874495, "19": 1451018, "24": 601935, "18": 2285674, "ficha1r2": 346123, "ficha2r2": 346265, "ficha3r2": 346332, "ficha4r2": 346349};
 function part(file,start,end,signal,notify){
  return new Promise((resolve,reject)=>{
  const x=new XMLHttpRequest(),stop=()=>x.abort();
@@ -57,7 +57,7 @@ form.onsubmit=async e=>{
  try{
  const raw=await sub.importKey('raw',new TextEncoder().encode($('input').value.trim()),'PBKDF2',false,['deriveKey']);
  const key=await sub.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob('taBK2hnvReJMNWppc2AhJsPHrGrBTt8x'),v=>v.charCodeAt(0)),iterations:1000000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);
- const agenda=JSON.parse(new TextDecoder().decode(await read('agenda8',key)));
+ const agenda=JSON.parse(new TextDecoder().decode(await read('agenda9',key)));
  form.reset();form.remove();box.replaceChildren();
  const el=(tag,text,cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
  const home=el('div',''),days=el('nav','','days'),list=el('div',''),show=el('button','Só momentos com documentos','filter');
@@ -91,7 +91,7 @@ form.onsubmit=async e=>{
  back.onclick=()=>{if(history.state?.moment)history.back();else location.hash='programa'};
  panel.append(back,el('small',m.label),el('h2',m.title));
  if(!m.groups.length)panel.append(el('p','Ainda não há documentos para este momento.','empty'));
- else if(m.groups[0]?.files[0]?.[0]==='eixos22')panel.append(el('p','Consulte os eixos e confirme com o grupo as leituras assinaladas. No Mapa de parceiros, seleccione o grupo em B3 e copie a referência e o nome da iniciativa para a coluna «Iniciativa do Dia 1».'));else if(m.groups[0]?.files[0]?.[0]==='plano35')panel.append(el('p',m.label.endsWith('08')?'Abra a folha Seguimento na cópia preenchida antes do almoço. Confirme o responsável, o primeiro passo e a evidência a apresentar aos 30 dias. O ficheiro abaixo é o modelo em branco.':m.label.endsWith('05')?'Reabra a cópia guardada no Momento 03. Preencha Indicadores e Seguimento. A descarga abaixo contém apenas o modelo em branco.':'Seleccione o modelo e clique em «Guardar modelo Excel». Guarde uma cópia por eixo, preencha Plano e conserve o ficheiro para o Momento 05.'));else if(m.groups.every(g=>g.files.every(f=>f[2]==='xlsx')))panel.append(el('p','Seleccione o mapa e clique em «Guardar modelo Excel». Abra o ficheiro e escolha o grupo na célula B3.'));else if(m.groups.every(g=>g.files.every(f=>f[2]==='docx')))panel.append(el('p','Seleccione a ficha e depois «Guardar ficha Word». Abra o ficheiro no Word para o preencher.'));else panel.append(el('p','Toque no título para carregar o documento. Depois, escolha «Abrir» ou «Guardar no dispositivo».'));
+ else if(m.groups[0]?.files[0]?.[0]==='eixos22')panel.append(el('p','Consulte os eixos e confirme com o grupo as leituras assinaladas. No Mapa de parceiros, seleccione o grupo em B3 e copie a referência e o nome da iniciativa para a coluna «Iniciativa do Dia 1».'));else if(m.groups[0]?.files[0]?.[0]==='plano2728')panel.append(el('p',m.label.endsWith('08')?'Na folha Seguimento da cópia do grupo, confirme o responsável, o primeiro passo e a evidência a apresentar aos 30 dias.':m.label.endsWith('05')?'Continue na cópia do grupo. Reveja as metas na folha Indicadores e os primeiros passos em Seguimento.':'Seleccione a proposta e clique em «Guardar plano Excel». Guarde uma cópia por eixo e use a mesma nos momentos 05 e 08.'));else if(m.groups.every(g=>g.files.every(f=>f[2]==='xlsx')))panel.append(el('p','Seleccione o mapa e clique em «Guardar modelo Excel». Abra o ficheiro e escolha o grupo na célula B3.'));else if(m.groups.every(g=>g.files.every(f=>f[2]==='docx')))panel.append(el('p','Seleccione a ficha e depois «Guardar ficha Word». Abra o ficheiro no Word para o preencher.'));else panel.append(el('p','Toque no título para carregar o documento. Depois, escolha «Abrir» ou «Guardar no dispositivo».'));
  m.groups.forEach(({name,files})=>{
  const d=el('details',''),summary=el('summary',name+' ('+files.length+')');
  d.open=true;d.append(summary);panel.append(d);
@@ -112,7 +112,7 @@ const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text
  if(control.signal.aborted)throw Error();
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:ext==='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':ext==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':ext==='pdf'?'application/pdf':'text/plain;charset=utf-8'}));a.target='_blank';a.rel='noopener';a.textContent='Abrir '+ext.toUpperCase();
  const down=a.cloneNode();down.removeAttribute('target');down.download=title+'.'+ext;down.textContent='Guardar no dispositivo';
- const actions=document.createElement('div');actions.className='actions';if(ext==='xlsx'){down.textContent=id==='eixos22'?'Guardar tabela Excel':'Guardar modelo Excel';actions.append(down)}else if(ext==='docx'){down.textContent='Guardar ficha Word';actions.append(down)}else actions.append(a,down);out.replaceChildren(make('strong','✓ Documento disponível'),actions);b.lastChild.textContent=ext.toUpperCase()+' · '+size.replace('.',',')
+ const actions=document.createElement('div');actions.className='actions';if(ext==='xlsx'){down.textContent=id==='plano2728'?'Guardar plano Excel':id==='eixos22'?'Guardar tabela Excel':'Guardar modelo Excel';actions.append(down)}else if(ext==='docx'){down.textContent='Guardar ficha Word';actions.append(down)}else actions.append(a,down);out.replaceChildren(make('strong','✓ Documento disponível'),actions);b.lastChild.textContent=ext.toUpperCase()+' · '+size.replace('.',',')
  }catch{
  const retry=make('button','Tentar novamente');retry.onclick=()=>b.click();b.disabled=false;out.replaceChildren(make('div',control.signal.aborted?'Transferência cancelada.':'A transferência foi interrompida. Verifique a ligação.'),retry)
  }
